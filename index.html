@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>免费密码生成器</title>
+<style>
+  /* ===== 基础重置 ===== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    /* 主色系 - 参考 Bitwarden 蓝 */
+    --primary: #175ddc;
+    --primary-hover: #1252c7;
+    --primary-light: #e9f0fc;
+
+    /* 高亮色（数字与特殊字符） */
+    --accent: #175ddc;
+
+    /* 背景渐变 */
+    --bg-gradient-start: #e8f4fd;
+    --bg-gradient-mid: #eef2fe;
+    --bg-gradient-end: #ede9fe;
+
+    /* 表面与文字 */
+    --surface: #ffffff;
+    --text: #1a1a1a;
+    --text-secondary: #4a4a4a;
+    --text-tertiary: #8a8a8a;
+    --border: rgba(0, 0, 0, 0.1);
+    --border-strong: #175ddc;
+
+    /* 强度色 */
+    --strength-weak: #d93b3b;
+    --strength-fair: #e09a2b;
+    --strength-good: #2b8fe0;
+    --strength-strong: #1d9e75;
+
+    --radius-md: 10px;
+    --radius-lg: 16px;
+    --radius-pill: 999px;
+
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  }
+
+  /* 暗色模式 */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-gradient-start: #1a2540;
+      --bg-gradient-mid: #1f2347;
+      --bg-gradient-end: #261f3d;
+      --surface: #2a2d3a;
+      --text: #f0f0f0;
+      --text-secondary: #c0c0c0;
+      --text-tertiary: #8a8a8a;
+      --border: rgba(255, 255, 255, 0.12);
+      --primary: #4a8af0;
+      --primary-hover: #5a96f5;
+      --primary-light: rgba(74, 138, 240, 0.15);
+      --accent: #6ba5f5;
+    }
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+    padding: 2rem 1rem;
+    background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-mid) 50%, var(--bg-gradient-end) 100%);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  .wrapper {
+    width: 100%;
+    max-width: 1100px;
+  }
+
+  /* ===== 主卡片：渐变外壳 ===== */
+  .card {
+    background: linear-gradient(135deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.3) 100%);
+    border: 0.5px solid rgba(255, 255, 255, 0.6);
+    border-radius: 24px;
+    padding: 3rem 2.5rem;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  @media (prefers-color-scheme: dark) {
+    .card {
+      background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+  }
+
+  /* ===== 标题 ===== */
+  .title {
+    text-align: center;
+    font-size: 44px;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 0.75rem;
+    letter-spacing: -0.5px;
+  }
+  .subtitle {
+    text-align: center;
+    font-size: 15px;
+    color: var(--text-secondary);
+    margin-bottom: 2rem;
+    max-width: 800px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* ===== 顶部控制条 ===== */
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 24px 32px;
+    margin-bottom: 1.5rem;
+    padding: 0 1rem;
+  }
+
+  /* 单选组（密码 / 数量预设） */
+  .radio-group {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+  .radio-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    color: var(--text);
+    user-select: none;
+  }
+  .radio-item input[type="radio"] {
+    accent-color: var(--primary);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+
+  /* 长度滑块组 */
+  .length-control {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 280px;
+    flex: 1;
+    max-width: 360px;
+  }
+  .length-control label {
+    font-size: 14px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .length-control .value {
+    font-weight: 600;
+    color: var(--primary);
+    min-width: 24px;
+    display: inline-block;
+    text-align: right;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 6px;
+    background: rgba(23, 93, 220, 0.15);
+    border-radius: var(--radius-pill);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    background: var(--primary);
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid var(--surface);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    background: var(--primary);
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid var(--surface);
+  }
+
+  /* 字符集复选框 */
+  .charset-group {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .charset-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    color: var(--text);
+    user-select: none;
+  }
+  .charset-item input[type="checkbox"] {
+    accent-color: var(--primary);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+
+  /* ===== 密码显示主区域 ===== */
+  .password-display {
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    padding: 2rem 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+
+  .password-text {
+    font-family: var(--font-mono);
+    font-size: 38px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.3;
+    letter-spacing: 1px;
+    color: var(--text);
+    word-break: break-all;
+    user-select: all;
+    min-height: 50px;
+  }
+  /* 数字与特殊字符高亮（参考 Bitwarden 蓝色高亮） */
+  .password-text .hl {
+    color: var(--accent);
+  }
+
+  @media (max-width: 640px) {
+    .password-text { font-size: 24px; letter-spacing: 0.5px; }
+    .title { font-size: 32px; }
+  }
+
+  .password-meta {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 0.5px solid var(--border);
+    display: flex;
+    justify-content: center;
+    gap: 32px;
+    font-size: 14px;
+    color: var(--text-secondary);
+    flex-wrap: wrap;
+  }
+  .password-meta strong {
+    font-weight: 600;
+    color: var(--primary);
+    margin-left: 4px;
+  }
+
+  /* 强度色覆盖 */
+  .meta-weak strong { color: var(--strength-weak); }
+  .meta-fair strong { color: var(--strength-fair); }
+  .meta-good strong { color: var(--strength-good); }
+  .meta-strong strong { color: var(--strength-strong); }
+
+  /* ===== 操作按钮 ===== */
+  .actions {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    padding: 12px 24px;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 2px solid transparent;
+  }
+  button:active { transform: scale(0.98); }
+
+  /* 主按钮（实心蓝） */
+  .btn-primary {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+  }
+  .btn-primary:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+  }
+
+  /* 次按钮（描边） */
+  .btn-secondary {
+    background: transparent;
+    color: var(--primary);
+    border-color: var(--primary);
+  }
+  .btn-secondary:hover {
+    background: var(--primary-light);
+  }
+
+  .icon {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    stroke-width: 2;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* ===== 批量模式：多密码列表 ===== */
+  .batch-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 0.5px solid var(--border);
+  }
+  .batch-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: rgba(0,0,0,0.02);
+    border-radius: var(--radius-md);
+    font-family: var(--font-mono);
+    font-size: 15px;
+  }
+  @media (prefers-color-scheme: dark) {
+    .batch-row { background: rgba(255,255,255,0.04); }
+  }
+  .batch-row .pwd {
+    flex: 1;
+    user-select: all;
+    word-break: break-all;
+  }
+  .batch-row .pwd .hl { color: var(--accent); }
+  .icon-btn {
+    background: transparent;
+    border: none;
+    padding: 6px;
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .icon-btn:hover { background: var(--primary-light); color: var(--primary); }
+  .icon-btn .icon { width: 16px; height: 16px; }
+  .copy-success { color: var(--strength-strong) !important; }
+
+  /* ===== 数量控制（独立一栏） ===== */
+  .count-control {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 200px;
+  }
+  .count-control label {
+    font-size: 14px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .count-control .value {
+    font-weight: 600;
+    color: var(--primary);
+    min-width: 20px;
+    text-align: right;
+  }
+
+  /* ===== 页脚 ===== */
+  .footer {
+    margin-top: 1.5rem;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-tertiary);
+  }
+
+  /* 隐藏批量列表 */
+  .batch-list.hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+  <div class="card">
+
+    <h1 class="title">免费密码生成器</h1>
+    <p class="subtitle">需要一个强密码？使用本地密码生成器创建复杂安全的密码，所有操作都在浏览器中完成，不会上传到任何服务器。</p>
+
+    <!-- ===== 顶部控制条 ===== -->
+    <div class="controls-bar">
+      <!-- 长度 -->
+      <div class="length-control">
+        <label>长度: <span class="value" id="length-out">9</span></label>
+        <input type="range" id="length-input" min="4" max="64" value="9" step="1">
+      </div>
+
+      <!-- 数量 -->
+      <div class="count-control">
+        <label>数量: <span class="value" id="count-out">1</span></label>
+        <input type="range" id="count-input" min="1" max="20" value="1" step="1">
+      </div>
+
+      <!-- 字符集 -->
+      <div class="charset-group">
+        <label class="charset-item"><input type="checkbox" id="opt-upper" checked> A-Z</label>
+        <label class="charset-item"><input type="checkbox" id="opt-lower" checked> a-z</label>
+        <label class="charset-item"><input type="checkbox" id="opt-digit" checked> 0-9</label>
+        <label class="charset-item"><input type="checkbox" id="opt-special" checked> _</label>
+      </div>
+    </div>
+
+    <!-- ===== 密码显示区 ===== -->
+    <div class="password-display">
+      <div class="password-text" id="password-main"></div>
+
+      <div class="password-meta" id="password-meta">
+        <span>密码强度: <strong id="strength-text">强</strong></span>
+        <span>预估破解时间: <strong id="crack-text">数百年</strong></span>
+      </div>
+
+      <!-- 批量模式列表 -->
+      <div class="batch-list hidden" id="batch-list"></div>
+    </div>
+
+    <!-- ===== 操作按钮 ===== -->
+    <div class="actions">
+      <button class="btn-primary" id="copy-btn" type="button">
+        <svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span id="copy-btn-text">复制密码</span>
+      </button>
+      <button class="btn-secondary" id="regen-btn" type="button">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5"/></svg>
+        重新生成密码
+      </button>
+    </div>
+
+    <p class="footer">所有密码均在浏览器本地生成，使用密码学安全的随机源，不会上传至任何服务器。</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  // ===== 字符集（与原 Perl 脚本一致，已排除易混淆字符 iI1loO0） =====
+  const UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const LOWER = "abcdefghjkmnpqrstuvwxyz";
+  const DIGITS = "23456789";
+  const SPECIAL = "_";
+
+  // ===== 密码学安全随机数（拒绝采样消除模偏置） =====
+  function secureRandomInt(max) {
+    if (window.crypto && window.crypto.getRandomValues) {
+      const range = 0x100000000;
+      const limit = range - (range % max);
+      const arr = new Uint32Array(1);
+      let val;
+      do {
+        window.crypto.getRandomValues(arr);
+        val = arr[0];
+      } while (val >= limit);
+      return val % max;
+    }
+    return Math.floor(Math.random() * max);
+  }
+
+  function pickChar(str) {
+    return str.charAt(secureRandomInt(str.length));
+  }
+
+  // Fisher-Yates 洗牌
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = secureRandomInt(i + 1);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  // ===== 核心：生成单个密码 =====
+  function generatePassword(length, opts) {
+    const enabledSets = [];
+    if (opts.upper) enabledSets.push(UPPER);
+    if (opts.lower) enabledSets.push(LOWER);
+    if (opts.digit) enabledSets.push(DIGITS);
+
+    if (enabledSets.length === 0) {
+      return '请至少选择一类非特殊字符';
+    }
+
+    const nonSpecial = enabledSets.join('');
+    const needSpecial = opts.special;
+    const minLen = Math.max(3, enabledSets.length + (needSpecial ? 1 : 0) + 2);
+
+    if (length < minLen) {
+      let s = '';
+      for (let i = 0; i < length; i++) s += pickChar(nonSpecial);
+      return s;
+    }
+
+    const password = new Array(length);
+
+    // 首尾使用非特殊字符
+    password[0] = pickChar(nonSpecial);
+    password[length - 1] = pickChar(nonSpecial);
+
+    // 中间位置打乱后分配
+    const middlePositions = [];
+    for (let i = 1; i < length - 1; i++) middlePositions.push(i);
+    shuffle(middlePositions);
+
+    // 每类至少塞一个
+    for (const set of enabledSets) {
+      const pos = middlePositions.shift();
+      password[pos] = pickChar(set);
+    }
+    if (needSpecial) {
+      const pos = middlePositions.shift();
+      password[pos] = pickChar(SPECIAL);
+    }
+
+    // 其余中间位置填充非特殊字符
+    for (const pos of middlePositions) {
+      password[pos] = pickChar(nonSpecial);
+    }
+
+    // 再次打乱中间字符
+    const middleChars = password.slice(1, length - 1);
+    shuffle(middleChars);
+    for (let i = 0; i < middleChars.length; i++) {
+      password[i + 1] = middleChars[i];
+    }
+
+    return password.join('');
+  }
+
+  // ===== 渲染带高亮的密码（数字和特殊字符着色） =====
+  function renderHighlighted(pwd) {
+    let html = '';
+    for (let i = 0; i < pwd.length; i++) {
+      const ch = pwd.charAt(i);
+      // 数字或特殊字符 → 高亮
+      if (/[0-9_!@#$%^&*]/.test(ch)) {
+        html += '<span class="hl">' + escapeHtml(ch) + '</span>';
+      } else {
+        html += escapeHtml(ch);
+      }
+    }
+    return html;
+  }
+  // HTML 转义（防御性编程，虽然字符集已限制） 
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, function (c) {
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+    });
+  }
+
+  // ===== 密码强度评估（基于熵值） =====
+  function estimateStrength(pwd, opts) {
+    let poolSize = 0;
+    if (opts.upper) poolSize += UPPER.length;
+    if (opts.lower) poolSize += LOWER.length;
+    if (opts.digit) poolSize += DIGITS.length;
+    if (opts.special) poolSize += SPECIAL.length;
+
+    if (poolSize === 0) return { label: '无效', cssClass: 'meta-weak', crackTime: '-' };
+
+    // 熵值 = log2(pool^length)
+    const entropy = pwd.length * Math.log2(poolSize);
+
+    // 估算破解时间（假设每秒 10^10 次尝试，离线哈希攻击场景）
+    const guessesPerSec = 1e10;
+    const totalGuesses = Math.pow(2, entropy) / 2; // 平均一半空间
+    const seconds = totalGuesses / guessesPerSec;
+
+    let label, cssClass, crackTime;
+
+    if (entropy < 40) {
+      label = '弱'; cssClass = 'meta-weak';
+    } else if (entropy < 60) {
+      label = '中等'; cssClass = 'meta-fair';
+    } else if (entropy < 80) {
+      label = '良好'; cssClass = 'meta-good';
+    } else {
+      label = '强'; cssClass = 'meta-strong';
+    }
+
+    // 格式化破解时间
+    if (seconds < 1) crackTime = '即时';
+    else if (seconds < 60) crackTime = Math.round(seconds) + ' 秒';
+    else if (seconds < 3600) crackTime = Math.round(seconds / 60) + ' 分钟';
+    else if (seconds < 86400) crackTime = Math.round(seconds / 3600) + ' 小时';
+    else if (seconds < 31536000) crackTime = Math.round(seconds / 86400) + ' 天';
+    else if (seconds < 31536000 * 100) crackTime = Math.round(seconds / 31536000) + ' 年';
+    else if (seconds < 31536000 * 10000) crackTime = '数百年';
+    else if (seconds < 31536000 * 1e9) crackTime = '数千年';
+    else crackTime = '宇宙级时长';
+
+    return { label: label, cssClass: cssClass, crackTime: crackTime };
+  }
+
+  // ===== 读取选项 =====
+  function readOptions() {
+    return {
+      length: parseInt(document.getElementById('length-input').value, 10),
+      count: parseInt(document.getElementById('count-input').value, 10),
+      upper: document.getElementById('opt-upper').checked,
+      lower: document.getElementById('opt-lower').checked,
+      digit: document.getElementById('opt-digit').checked,
+      special: document.getElementById('opt-special').checked
+    };
+  }
+
+  // ===== SVG 图标 =====
+  const ICON_REFRESH = '<svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5"/></svg>';
+  const ICON_COPY = '<svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const ICON_CHECK = '<svg class="icon" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>';
+
+  // ===== 复制到剪贴板 =====
+  function copyToClipboard(text, btnElement) {
+    const fallback = function () {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(fallback);
+    } else {
+      fallback();
+    }
+    // 视觉反馈
+    if (btnElement) flashCopySuccess(btnElement);
+  }
+
+  // 复制成功的视觉反馈
+  function flashCopySuccess(btn) {
+    if (btn.id === 'copy-btn') {
+      const txt = document.getElementById('copy-btn-text');
+      const original = txt.textContent;
+      // 批量模式下显示具体复制了多少条
+      const opts = readOptions();
+      txt.textContent = opts.count > 1 ? ('已复制 ' + opts.count + ' 条！') : '已复制！';
+      setTimeout(function () { txt.textContent = original; }, 1200);
+    } else {
+      const original = btn.innerHTML;
+      btn.innerHTML = ICON_CHECK;
+      btn.classList.add('copy-success');
+      setTimeout(function () {
+        btn.innerHTML = original;
+        btn.classList.remove('copy-success');
+      }, 1200);
+    }
+  }
+
+  // ===== 创建批量列表中的一行 =====
+  function createBatchRow(pwd) {
+    const row = document.createElement('div');
+    row.className = 'batch-row';
+
+    const pwdEl = document.createElement('div');
+    pwdEl.className = 'pwd';
+    pwdEl.innerHTML = renderHighlighted(pwd);
+    pwdEl.dataset.raw = pwd;
+    row.appendChild(pwdEl);
+
+    // 单条刷新
+    const refreshBtn = document.createElement('button');
+    refreshBtn.className = 'icon-btn';
+    refreshBtn.type = 'button';
+    refreshBtn.setAttribute('aria-label', '重新生成此密码');
+    refreshBtn.title = '重新生成';
+    refreshBtn.innerHTML = ICON_REFRESH;
+    refreshBtn.addEventListener('click', function () {
+      const o = readOptions();
+      const newPwd = generatePassword(o.length, o);
+      pwdEl.innerHTML = renderHighlighted(newPwd);
+      pwdEl.dataset.raw = newPwd;
+    });
+    row.appendChild(refreshBtn);
+
+    // 单条复制
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'icon-btn';
+    copyBtn.type = 'button';
+    copyBtn.setAttribute('aria-label', '复制此密码');
+    copyBtn.title = '复制';
+    copyBtn.innerHTML = ICON_COPY;
+    copyBtn.addEventListener('click', function () {
+      copyToClipboard(pwdEl.dataset.raw, copyBtn);
+    });
+    row.appendChild(copyBtn);
+
+    return row;
+  }
+
+  // ===== 主渲染：单密码模式 vs 批量模式 =====
+  let currentMainPassword = '';
+
+  function renderAll() {
+    const opts = readOptions();
+    const mainEl = document.getElementById('password-main');
+    const batchList = document.getElementById('batch-list');
+    const meta = document.getElementById('password-meta');
+
+    // 主密码（永远显示一条作为强度参考）
+    currentMainPassword = generatePassword(opts.length, opts);
+    mainEl.innerHTML = renderHighlighted(currentMainPassword);
+
+    // 强度信息
+    const strength = estimateStrength(currentMainPassword, opts);
+    document.getElementById('strength-text').textContent = strength.label;
+    document.getElementById('crack-text').textContent = strength.crackTime;
+    meta.className = 'password-meta ' + strength.cssClass;
+
+    // 批量模式：count > 1 时显示额外列表
+    if (opts.count > 1) {
+      batchList.innerHTML = '';
+      batchList.classList.remove('hidden');
+      // 主密码已经显示了一条，列表里再生成 count-1 条
+      for (let i = 0; i < opts.count - 1; i++) {
+        const pwd = generatePassword(opts.length, opts);
+        batchList.appendChild(createBatchRow(pwd));
+      }
+    } else {
+      batchList.classList.add('hidden');
+      batchList.innerHTML = '';
+    }
+
+    // 根据数量动态更新主复制按钮文案
+    const copyBtnText = document.getElementById('copy-btn-text');
+    if (opts.count > 1) {
+      copyBtnText.textContent = '复制全部 ' + opts.count + ' 条';
+    } else {
+      copyBtnText.textContent = '复制密码';
+    }
+  }
+
+  // ===== 收集当前显示的所有密码（主密码 + 批量列表） =====
+  function collectAllPasswords() {
+    const all = [currentMainPassword];
+    const rows = document.querySelectorAll('#batch-list .pwd');
+    rows.forEach(function (el) {
+      if (el.dataset.raw) all.push(el.dataset.raw);
+    });
+    return all;
+  }
+
+  // ===== 事件绑定 =====
+  const lengthInput = document.getElementById('length-input');
+  const countInput = document.getElementById('count-input');
+
+  lengthInput.addEventListener('input', function () {
+    document.getElementById('length-out').textContent = lengthInput.value;
+  });
+  countInput.addEventListener('input', function () {
+    document.getElementById('count-out').textContent = countInput.value;
+  });
+
+  // 滑块释放后才重新生成（避免拖动时频繁刷新）
+  lengthInput.addEventListener('change', renderAll);
+  countInput.addEventListener('change', renderAll);
+
+  // 字符集变化立即重新生成
+  ['opt-upper', 'opt-lower', 'opt-digit', 'opt-special'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', renderAll);
+  });
+
+  // 复制主密码（单条模式）或全部密码（批量模式）
+  document.getElementById('copy-btn').addEventListener('click', function () {
+    const opts = readOptions();
+    if (opts.count > 1) {
+      // 批量模式：换行拼接所有密码
+      const all = collectAllPasswords();
+      copyToClipboard(all.join('\n'), this);
+    } else {
+      copyToClipboard(currentMainPassword, this);
+    }
+  });
+
+  // 重新生成全部
+  document.getElementById('regen-btn').addEventListener('click', renderAll);
+
+  // 空格键快捷刷新
+  document.addEventListener('keydown', function (e) {
+    const tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (e.code === 'Space' && tag !== 'INPUT' && tag !== 'BUTTON' && tag !== 'TEXTAREA') {
+      e.preventDefault();
+      renderAll();
+    }
+  });
+
+  // 首次渲染
+  renderAll();
+})();
+</script>
+
+</body>
+</html>
